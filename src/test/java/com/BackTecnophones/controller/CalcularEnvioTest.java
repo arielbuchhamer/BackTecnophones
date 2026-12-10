@@ -33,23 +33,11 @@ class CalcularEnvioTest {
 	}
 
 	@Test
-	void envioEnMaciaEsGratis() {
-		Venta v = venta(TipoEnvio.ENVIO_MACIA, " 3177 ", null);
-		VentaController.calcularEnvio(v);
-		assertEquals(0, v.getCostoEnvio().signum());
-	}
-
-	@Test
-	void envioGratisFueraDeMaciaSeRechaza() {
-		assertThrows(ResponseStatusException.class,
-				() -> VentaController.calcularEnvio(venta(TipoEnvio.ENVIO_MACIA, "2000", "0")));
-	}
-
-	@Test
-	void domicilioCobraElCostoFijoAunqueElNavegadorMandeCero() {
-		Venta v = venta(TipoEnvio.DOMICILIO, "2000", "0");
+	void domicilioCobraLoQueDiceElServidorAunqueElNavegadorMandeOtraCosa() {
+		Venta v = venta(TipoEnvio.DOMICILIO, "2000", "500");
 		VentaController.calcularEnvio(v);
 		assertEquals(0, v.getCostoEnvio().compareTo(TipoEnvio.COSTO_DOMICILIO));
+		assertNotNull(v.getDireccionEnvio());
 	}
 
 	@Test
@@ -59,15 +47,10 @@ class CalcularEnvioTest {
 	}
 
 	@Test
-	void webAnteriorSinTipoSeDeduceDelCodigoPostal() {
-		Venta macia = venta(null, "3177", "0");
-		VentaController.calcularEnvio(macia);
-		assertEquals(TipoEnvio.ENVIO_MACIA, macia.getTipoEnvio());
-		assertEquals(0, macia.getCostoEnvio().signum());
-
-		Venta otra = venta(null, "2000", "0");
-		VentaController.calcularEnvio(otra);
-		assertEquals(TipoEnvio.DOMICILIO, otra.getTipoEnvio());
-		assertEquals(0, otra.getCostoEnvio().compareTo(TipoEnvio.COSTO_DOMICILIO));
+	void webAnteriorSinTipoEsEnvioADomicilio() {
+		Venta v = venta(null, "3177", "7000");
+		VentaController.calcularEnvio(v);
+		assertEquals(TipoEnvio.DOMICILIO, v.getTipoEnvio());
+		assertEquals(0, v.getCostoEnvio().compareTo(TipoEnvio.COSTO_DOMICILIO));
 	}
 }

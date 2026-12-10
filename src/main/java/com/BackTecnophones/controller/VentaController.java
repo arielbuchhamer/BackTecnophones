@@ -162,20 +162,13 @@ public class VentaController {
 	 */
 	static void calcularEnvio(Venta venta) {
 		TipoEnvio tipo = venta.getTipoEnvio();
-		String codigoPostal = venta.getDireccionEnvio() != null && venta.getDireccionEnvio().getCodigoPostal() != null
-				? venta.getDireccionEnvio().getCodigoPostal().trim()
-				: "";
 		if (tipo == null) {
-			// Compatibilidad con la versión anterior de la web, que no manda el tipo:
-			// gratis en Maciá, con costo en cualquier otro lugar.
-			tipo = TipoEnvio.CODIGO_POSTAL_MACIA.equals(codigoPostal) ? TipoEnvio.ENVIO_MACIA : TipoEnvio.DOMICILIO;
+			// La versión anterior de la web no manda el tipo: siempre pedía dirección
+			tipo = TipoEnvio.DOMICILIO;
 			venta.setTipoEnvio(tipo);
 		}
 		if (tipo.necesitaDireccion() && venta.getDireccionEnvio() == null)
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta la dirección de envío");
-		if (tipo == TipoEnvio.ENVIO_MACIA && !TipoEnvio.CODIGO_POSTAL_MACIA.equals(codigoPostal))
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"El envío gratis solo está disponible para direcciones dentro de Maciá");
 		if (!tipo.necesitaDireccion())
 			venta.setDireccionEnvio(null);
 		venta.setCostoEnvio(tipo.costo());

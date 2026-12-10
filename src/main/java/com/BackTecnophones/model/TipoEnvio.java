@@ -9,13 +9,11 @@ import java.math.BigDecimal;
 public enum TipoEnvio {
 	/** Retira en el local: gratis y sin dirección. */
 	RETIRO_LOCAL,
-	/** Envío gratis dentro de Maciá (código postal 3177). */
-	ENVIO_MACIA,
-	/** Envío a domicilio a otras localidades, con costo fijo. */
+	/** Envío a domicilio a cualquier lugar del país. */
 	DOMICILIO;
 
-	public static final String CODIGO_POSTAL_MACIA = "3177";
-	public static final BigDecimal COSTO_DOMICILIO = BigDecimal.valueOf(7000);
+	/** Hoy el envío es gratis a todo el país. Para cobrarlo, cambiar este valor (y el del front, en constants.js). */
+	public static final BigDecimal COSTO_DOMICILIO = BigDecimal.ZERO;
 
 	public BigDecimal costo() {
 		return this == DOMICILIO ? COSTO_DOMICILIO : BigDecimal.ZERO;
