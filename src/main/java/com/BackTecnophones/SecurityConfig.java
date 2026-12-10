@@ -5,6 +5,7 @@ import java.util.List;
 import com.BackTecnophones.config.SessionAuthFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -24,7 +25,10 @@ public class SecurityConfig {
 	      .csrf(csrf -> csrf.disable())
 	      .addFilterBefore(new SessionAuthFilter(), UsernamePasswordAuthenticationFilter.class)
 	      .authorizeHttpRequests(auth -> auth
-	          .requestMatchers("/error", "/usuarios/verificar", "/usuarios/logout", "/auth/login", "/login", "/articulos/**", "/categorias/**", "/rubros/**", "/ventas/mp", "/ventas/aprobadas", "/webhooks/mp/**", "/comprobantes/*/pdf").permitAll() // Publicos
+	          .requestMatchers("/error", "/usuarios/verificar", "/usuarios/logout", "/auth/login", "/login", "/ventas/mp", "/webhooks/mp/**", "/comprobantes/*/pdf").permitAll() // Publicos
+	          // La tienda solo necesita LEER productos, categorías, rubros y el descuento.
+	          // Crear, editar, borrar o subir imágenes requiere sesión (panel de gestión).
+	          .requestMatchers(HttpMethod.GET, "/articulos/**", "/categorias/**", "/rubros/**", "/promocion").permitAll()
 	          .anyRequest().authenticated() // -> Para produccion
 	      );
 	    return http.build();

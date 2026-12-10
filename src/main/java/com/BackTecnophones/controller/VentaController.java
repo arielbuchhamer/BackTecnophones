@@ -20,7 +20,10 @@ import com.BackTecnophones.model.Articulo;
 import com.BackTecnophones.model.EstadoVenta;
 import com.BackTecnophones.model.Venta;
 import com.BackTecnophones.model.Venta.Pago;
+import com.BackTecnophones.model.Venta.VentaDetalle;
+import com.BackTecnophones.model.Promocion;
 import com.BackTecnophones.service.ArticuloService;
+import com.BackTecnophones.service.PromocionService;
 import com.BackTecnophones.service.VentaService;
 import com.mercadopago.client.preference.PreferenceBackUrlsRequest;
 import com.mercadopago.client.preference.PreferenceClient;
@@ -40,6 +43,8 @@ public class VentaController {
 	VentaService ventaService;
 	@Autowired
 	ArticuloService articuloService;
+	@Autowired
+	PromocionService promocionService;
 	
 	@PostMapping("/mp")
 	public String mercado(@RequestBody Venta venta) throws MPException, MPApiException {	
@@ -100,9 +105,20 @@ public class VentaController {
 	}
 	
 	private Venta generarVentaEnBD(Venta venta) {
+		Promocion promocion = promocionService.obtener();
 		venta.getDetalles().forEach(detalle -> {
 			Optional<Articulo> art = articuloService.findById(detalle.getArticuloId());
+			if (art.isEmpty())
+				throw new RuntimeException("El artículo ya no está disponible: " + detalle.getArticuloDescripcion());
 			art.ifPresent(a -> {
+				// El precio se toma siempre de la base (con el descuento vigente),
+				// nunca del que manda el navegador.
+				if (a.getPrecio() == null)
+					throw new RuntimeException("El artículo no tiene precio: " + a.getDescripcion());
+				BigDecimal precio = promocion.aplicar(a.getPrecio());
+				detalle.setPrecioUnitario(precio);
+				detalle.setSubtotal(precio.multiply(detalle.getCantidad()));
+
 				if (detalle.getSku() == null && BigDecimal.valueOf(a.getStock()).compareTo(detalle.getCantidad()) < 0)
 					throw new RuntimeException("No hay stock suficiente para el artículo: " + a.getDescripcion());
 				else if (detalle.getSku() != null)
@@ -123,6 +139,12 @@ public class VentaController {
 			});
 			
 		});
+		BigDecimal totalArticulos = venta.getDetalles().stream()
+				.map(VentaDetalle::getSubtotal)
+				.reduce(BigDecimal.ZERO, BigDecimal::add);
+		BigDecimal envio = venta.getCostoEnvio() != null ? venta.getCostoEnvio() : BigDecimal.ZERO;
+		venta.setTotal(totalArticulos.add(envio));
+
 		venta.setPago(new Pago());
 		venta.getPago().setOrderId(UUID.randomUUID().toString());
 		venta.setEstado(EstadoVenta.PENDIENTE);
