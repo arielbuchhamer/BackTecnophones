@@ -26,7 +26,8 @@ public class Venta {
 	private String dniCliente;
 	private String emailCliente;
 	private String telefonoCliente;
-	private Direccion direccionEnvio;
+	private TipoEnvio tipoEnvio;
+	private Direccion direccionEnvio;   // null si retira en el local
 	private List<VentaDetalle> detalles = new ArrayList<>();
 	private BigDecimal costoEnvio;
     private BigDecimal total;

@@ -10,11 +10,13 @@ import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.BackTecnophones.model.Articulo;
 import com.BackTecnophones.model.EstadoVenta;
@@ -22,6 +24,7 @@ import com.BackTecnophones.model.Venta;
 import com.BackTecnophones.model.Venta.Pago;
 import com.BackTecnophones.model.Venta.VentaDetalle;
 import com.BackTecnophones.model.Promocion;
+import com.BackTecnophones.model.TipoEnvio;
 import com.BackTecnophones.service.ArticuloService;
 import com.BackTecnophones.service.PromocionService;
 import com.BackTecnophones.service.VentaService;
@@ -105,6 +108,7 @@ public class VentaController {
 	}
 	
 	private Venta generarVentaEnBD(Venta venta) {
+		calcularEnvio(venta);
 		Promocion promocion = promocionService.obtener();
 		venta.getDetalles().forEach(detalle -> {
 			Optional<Articulo> art = articuloService.findById(detalle.getArticuloId());
@@ -142,8 +146,7 @@ public class VentaController {
 		BigDecimal totalArticulos = venta.getDetalles().stream()
 				.map(VentaDetalle::getSubtotal)
 				.reduce(BigDecimal.ZERO, BigDecimal::add);
-		BigDecimal envio = venta.getCostoEnvio() != null ? venta.getCostoEnvio() : BigDecimal.ZERO;
-		venta.setTotal(totalArticulos.add(envio));
+		venta.setTotal(totalArticulos.add(venta.getCostoEnvio()));
 
 		venta.setPago(new Pago());
 		venta.getPago().setOrderId(UUID.randomUUID().toString());
@@ -153,6 +156,31 @@ public class VentaController {
 		return ventaService.save(venta);
 	}
 	
+	/**
+	 * Valida el tipo de envío y fija su costo. El costo que manda el navegador
+	 * se ignora.
+	 */
+	static void calcularEnvio(Venta venta) {
+		TipoEnvio tipo = venta.getTipoEnvio();
+		String codigoPostal = venta.getDireccionEnvio() != null && venta.getDireccionEnvio().getCodigoPostal() != null
+				? venta.getDireccionEnvio().getCodigoPostal().trim()
+				: "";
+		if (tipo == null) {
+			// Compatibilidad con la versión anterior de la web, que no manda el tipo:
+			// gratis en Maciá, con costo en cualquier otro lugar.
+			tipo = TipoEnvio.CODIGO_POSTAL_MACIA.equals(codigoPostal) ? TipoEnvio.ENVIO_MACIA : TipoEnvio.DOMICILIO;
+			venta.setTipoEnvio(tipo);
+		}
+		if (tipo.necesitaDireccion() && venta.getDireccionEnvio() == null)
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta la dirección de envío");
+		if (tipo == TipoEnvio.ENVIO_MACIA && !TipoEnvio.CODIGO_POSTAL_MACIA.equals(codigoPostal))
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+					"El envío gratis solo está disponible para direcciones dentro de Maciá");
+		if (!tipo.necesitaDireccion())
+			venta.setDireccionEnvio(null);
+		venta.setCostoEnvio(tipo.costo());
+	}
+
 	@GetMapping("/aprobadas")
 	private List<Venta> getVentasAprobadas() {
 		return ventaService.findVentasByEstadoOrderByFechaCreacionDesc(EstadoVenta.APROBADO);
