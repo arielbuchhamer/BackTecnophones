@@ -196,7 +196,9 @@ public class ImageService {
         }
 
         // Leer imagen original desde GridFS
-        BufferedImage original = ImageIO.read(recurso.getInputStream());
+        byte[] bytesOriginal = recurso.getInputStream().readAllBytes();
+        String tipoOriginal = tipoContenido;
+        BufferedImage original = ImageIO.read(new ByteArrayInputStream(bytesOriginal));
         if (original == null) return new ImagenRedimensionada(null, tipoContenido);
 
         // Thumbnaiator es para el procesamiento de imagenes
@@ -224,6 +226,12 @@ public class ImageService {
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         ImageIO.write(redimensionada, formato, baos);
+
+        // Nunca mandar algo más pesado que la original: pasa sobre todo con la mediana de fotos
+        // ya chicas o comprimidas, y con las WebP (comprimen mucho mejor que JPEG y PNG).
+        if (baos.size() >= bytesOriginal.length) {
+            return new ImagenRedimensionada(bytesOriginal, tipoOriginal);
+        }
 
         return new ImagenRedimensionada(baos.toByteArray(), tipoContenido);
     }
