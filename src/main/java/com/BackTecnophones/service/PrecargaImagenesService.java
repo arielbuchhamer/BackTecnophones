@@ -44,6 +44,11 @@ public class PrecargaImagenesService {
 			Set<String> ids = new LinkedHashSet<>();
 			for (Articulo art : articuloRepo.findAllByOrderByIdDesc()) {
 				if (art.getImageId() != null) ids.add(art.getImageId());
+				if (art.getImagenesExtra() != null) {
+					for (String extra : art.getImagenesExtra()) {
+						if (extra != null) ids.add(extra);
+					}
+				}
 				if (art.getVariantes() == null) continue;
 				for (Articulo.Variante v : art.getVariantes()) {
 					if (v.getImageVariante() != null) ids.add(v.getImageVariante());
