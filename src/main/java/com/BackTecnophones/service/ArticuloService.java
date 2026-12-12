@@ -36,6 +36,10 @@ public class ArticuloService implements GenericService<Articulo>{
 
 	@Override
 	public Articulo save(Articulo entity) {
+		// Visible se guarda como null (igual que los artículos viejos)
+		if (Boolean.FALSE.equals(entity.getOculto()))
+			entity.setOculto(null);
+		
 		if (entity.getId() == null || entity.getId().isBlank()) 
 			entity.setId(new ObjectId().toHexString());
 	    
@@ -71,6 +75,9 @@ public class ArticuloService implements GenericService<Articulo>{
 				articuloExistente.setImagenesExtra(articuloNuevo.getImagenesExtra());
 			articuloExistente.setRubroId(articuloNuevo.getRubroId());
 			articuloExistente.setCategoriaId(articuloNuevo.getCategoriaId());
+			// null = el cliente no lo mandó: se conserva el que había
+			if (articuloNuevo.getOculto() != null)
+				articuloExistente.setOculto(articuloNuevo.getOculto() ? Boolean.TRUE : null);
 			
 			if (!articuloNuevo.getVariantes().isEmpty())
 			{
@@ -85,14 +92,6 @@ public class ArticuloService implements GenericService<Articulo>{
 
 			return articuloRepo.save(articuloExistente);
 		}).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Articulo no encontrado"));
-	}
-	
-	// Guarda directo con el repo: save() les regenera el SKU a las variantes.
-	public Articulo setOculto(String id, boolean oculto) {
-		Articulo articulo = articuloRepo.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Articulo no encontrado"));
-		articulo.setOculto(oculto ? Boolean.TRUE : null);
-		return articuloRepo.save(articulo);
 	}
 	
 	public List<Articulo> getArticulosRandom(int limit) {
