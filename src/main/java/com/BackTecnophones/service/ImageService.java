@@ -207,8 +207,17 @@ public class ImageService {
 
         String formato = convertirTipoAFormato(tipoContenido);
 
+        boolean transparente = redimensionada.getColorModel().hasAlpha();
+
+        // ImageIO no escribe WebP (solo lo lee, con TwelveMonkeys): se guarda en PNG si tiene
+        // transparencia y en JPEG si no.
+        if (formato.equals("webp")) {
+            formato = transparente ? "png" : "jpeg";
+            tipoContenido = transparente ? MediaType.IMAGE_PNG_VALUE : MediaType.IMAGE_JPEG_VALUE;
+        }
+
         // Un PNG sin transparencia pesa varias veces más que el mismo JPEG
-        if (formato.equals("png") && !redimensionada.getColorModel().hasAlpha()) {
+        if (formato.equals("png") && !transparente) {
             formato = "jpeg";
             tipoContenido = MediaType.IMAGE_JPEG_VALUE;
         }
