@@ -20,6 +20,9 @@ public class Articulo extends ClaseGenerica {
 	private BigDecimal precio;
 	private Integer stock;
 	private String imageId;
+	// Fotos adicionales del artículo (la principal sigue en imageId).
+	// null = el cliente no la mandó; en el update se conserva la que había.
+	private List<String> imagenesExtra;
 	private String rubroId;
 	private String categoriaId;
 	private List<Variante> variantes = new ArrayList<>();

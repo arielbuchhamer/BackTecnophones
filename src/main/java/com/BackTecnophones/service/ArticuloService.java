@@ -67,6 +67,8 @@ public class ArticuloService implements GenericService<Articulo>{
 			articuloExistente.setPrecio(articuloNuevo.getPrecio());
 			
 			articuloExistente.setImageId(articuloNuevo.getImageId());
+			if (articuloNuevo.getImagenesExtra() != null)
+				articuloExistente.setImagenesExtra(articuloNuevo.getImagenesExtra());
 			articuloExistente.setRubroId(articuloNuevo.getRubroId());
 			articuloExistente.setCategoriaId(articuloNuevo.getCategoriaId());
 			
