@@ -13,13 +13,14 @@ public interface ArticuloRepository extends MongoRepository<Articulo, String>{
 	List<Articulo> findAllByOrderByIdDesc();
 	
 	@Aggregation(pipeline = {
+	        "{ $match: { oculto: { $ne: true } } }",
 	        "{ $sample: { size: ?0 } }",
 	        "{ $project: { _id: 1, descripcion: 1, precio: 1, imageId: 1 } }"
 	    })
 	List<Articulo> findArticulosRandom(int size);
 	
 	@Aggregation(pipeline = {
-			  "{ $match: { rubroId: ?0 } }",
+			  "{ $match: { rubroId: ?0, oculto: { $ne: true } } }",
 			  "{ $addFields: { categoriaIdObj: { $convert: { input: \"$categoriaId\", to: \"objectId\", onError: null, onNull: null } } } }",
 			  "{ $lookup: { from: \"categorias\", localField: \"categoriaIdObj\", foreignField: \"_id\", as: \"categoria\" } }",
 			  "{ $unwind: { path: \"$categoria\", preserveNullAndEmptyArrays: true } }",
@@ -45,7 +46,7 @@ public interface ArticuloRepository extends MongoRepository<Articulo, String>{
     "{ $unwind: { path: \"$categoria\", preserveNullAndEmptyArrays: true } }",
     // Proyección final: solo lo que necesitás
     "{ $project: { " +
-      "_id: 1, descripcion: 1, stock: 1, precio: 1, variantes: 1, rubroId: 1, categoriaId: 1, imageId: 1 " +
+      "_id: 1, descripcion: 1, stock: 1, precio: 1, variantes: 1, rubroId: 1, categoriaId: 1, oculto: 1, imageId: 1, " +
       "rubroDescripcion: { $ifNull: [ \"$rubro.descripcion\", \"\" ] }, " +
       "categoriaDescripcion: { $ifNull: [ \"$categoria.descripcion\", \"\" ] } " +
     "} }",

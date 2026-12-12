@@ -25,6 +25,8 @@ public class Articulo extends ClaseGenerica {
 	private List<String> imagenesExtra;
 	private String rubroId;
 	private String categoriaId;
+	// true = no se muestra en la tienda (sí en el panel). null = visible.
+	private Boolean oculto;
 	private List<Variante> variantes = new ArrayList<>();
 	@ReadOnlyProperty
     @Field("rubroDescripcion")
