@@ -86,6 +86,12 @@ public class ArticuloController {
 		return ResponseEntity.ok(articuloActualizado);
 	}
 	
+	// Body: { "oculto": true | false }
+	@PutMapping("/{id}/oculto")
+	public Articulo cambiarOculto(@PathVariable String id, @RequestBody Map<String, Boolean> body) {
+		return articuloService.setOculto(id, Boolean.TRUE.equals(body.get("oculto")));
+	}
+	
 	@PostMapping("/images")
 	public List<Map<String, String>> uploadImages(@RequestParam("files") List<MultipartFile> files) {
 	    List<Map<String, String>> response = new ArrayList<>();

@@ -87,6 +87,14 @@ public class ArticuloService implements GenericService<Articulo>{
 		}).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Articulo no encontrado"));
 	}
 	
+	// Guarda directo con el repo: save() les regenera el SKU a las variantes.
+	public Articulo setOculto(String id, boolean oculto) {
+		Articulo articulo = articuloRepo.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Articulo no encontrado"));
+		articulo.setOculto(oculto ? Boolean.TRUE : null);
+		return articuloRepo.save(articulo);
+	}
+	
 	public List<Articulo> getArticulosRandom(int limit) {
 		int safeLimit = Math.max(1, Math.min(limit, 50));
 		return articuloRepo.findArticulosRandom(safeLimit);
