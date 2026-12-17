@@ -1,7 +1,9 @@
 package com.BackTecnophones.controller;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -49,9 +51,28 @@ public class VentaController {
 	@Autowired
 	PromocionService promocionService;
 	
+	/** Minutos que tiene el cliente para pagar, con el stock reservado. */
+	@Value("${ventas.minutos-pago}")
+	private int minutosPago;
+	
+	/** La reserva dura un poco más que el link de pago, por si se paga sobre la hora. */
+	static Duration duracionReserva(int minutosPago) {
+		return Duration.ofMinutes(minutosPago + 5L);
+	}
+	
 	@PostMapping("/mp")
 	public String mercado(@RequestBody Venta venta) throws MPException, MPApiException {	
 		Venta ventaCreada = generarVentaEnBD(venta);
+		try {
+			return crearPreferencia(ventaCreada);
+		} catch (MPException | MPApiException | RuntimeException e) {
+			// Sin link de pago no hay compra: se devuelve el stock
+			ventaService.vencer(ventaCreada);
+			throw e;
+		}
+	}
+	
+	private String crearPreferencia(Venta ventaCreada) throws MPException, MPApiException {
 		
 		PreferenceBackUrlsRequest backUrls =
 			   PreferenceBackUrlsRequest.builder()
@@ -94,7 +115,7 @@ public class VentaController {
 		    );
 		}
 		
-		PreferenceRequest preferenceRequest = PreferenceRequest.builder().externalReference(venta.getPago().getOrderId()).notificationUrl(baseUrlBack + "webhooks/mp").items(items).backUrls(backUrls).autoReturn("approved").build();
+		PreferenceRequest preferenceRequest = PreferenceRequest.builder().expires(true).expirationDateTo(OffsetDateTime.now().plusMinutes(minutosPago)).externalReference(ventaCreada.getPago().getOrderId()).notificationUrl(baseUrlBack + "webhooks/mp").items(items).backUrls(backUrls).autoReturn("approved").build();
 		// Para probar localmente, con url de ngrok
 		//PreferenceRequest preferenceRequest = PreferenceRequest.builder().externalReference(venta.getPago().getOrderId()).notificationUrl("https://eb7addb7c8e2.ngrok-free.app/" + "webhooks/mp").items(items).backUrls(backUrls).autoReturn("approved").build();
 		
@@ -108,6 +129,9 @@ public class VentaController {
 	}
 	
 	private Venta generarVentaEnBD(Venta venta) {
+		validarCantidades(venta);
+		// La venta siempre es nueva: no se acepta un id del navegador
+		venta.setId(null);
 		calcularEnvio(venta);
 		Promocion promocion = promocionService.obtener();
 		venta.getDetalles().forEach(detalle -> {
@@ -124,7 +148,7 @@ public class VentaController {
 				detalle.setSubtotal(precio.multiply(detalle.getCantidad()));
 
 				if (detalle.getSku() == null && BigDecimal.valueOf(a.getStock()).compareTo(detalle.getCantidad()) < 0)
-					throw new RuntimeException("No hay stock suficiente para el artículo: " + a.getDescripcion());
+					throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay stock suficiente para el artículo: " + a.getDescripcion());
 				else if (detalle.getSku() != null)
 				{
 					var varianteOpt = a.getVariantes().stream()
@@ -137,7 +161,7 @@ public class VentaController {
 					
 					Integer stockVar = varianteOpt.get().getStockVariante();
 					if (BigDecimal.valueOf(stockVar).compareTo(detalle.getCantidad()) < 0)
-						throw new RuntimeException("No hay stock suficiente para el artículo: " + a.getDescripcion());
+						throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay stock suficiente para el artículo: " + a.getDescripcion());
 				}
 		            
 			});
@@ -153,7 +177,19 @@ public class VentaController {
 		venta.setEstado(EstadoVenta.PENDIENTE);
 		venta.setFechaCreacion(Instant.now());
 		
-		return ventaService.save(venta);
+		// Vuelve a controlar el stock, esta vez descontándolo: si dos personas compran la última unidad, solo una pasa
+		return ventaService.crearConReserva(venta, duracionReserva(minutosPago));
+	}
+	
+	static void validarCantidades(Venta venta) {
+		if (venta.getDetalles() == null || venta.getDetalles().isEmpty())
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El carrito está vacío");
+		for (VentaDetalle detalle : venta.getDetalles()) {
+			BigDecimal cantidad = detalle.getCantidad();
+			if (cantidad == null || cantidad.signum() <= 0 || cantidad.stripTrailingZeros().scale() > 0
+					|| cantidad.compareTo(BigDecimal.valueOf(10_000)) > 0)
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cantidad no es válida: " + detalle.getArticuloDescripcion());
+		}
 	}
 	
 	/**
