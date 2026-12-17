@@ -12,6 +12,8 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import lombok.Data;
 
 @Data
@@ -33,6 +35,12 @@ public class Venta {
     private BigDecimal total;
 	private Instant fechaCreacion;
 	private boolean visto = false;
+	// true = el stock ya está descontado a la espera del pago. null en las ventas anteriores a las reservas.
+	@JsonIgnore
+	private Boolean stockReservado;
+	// Hasta cuándo se guarda el stock si no se paga
+	@JsonIgnore
+	private Instant reservaHasta;
 	
 	@Data
 	public static class Pago {

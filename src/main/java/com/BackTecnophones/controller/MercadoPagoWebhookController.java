@@ -5,6 +5,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,6 +24,9 @@ import com.mercadopago.resources.payment.Payment;
 public class MercadoPagoWebhookController {
 	@Autowired
 	VentaService ventaService;
+	
+	@Value("${ventas.minutos-pago}")
+	private int minutosPago;
 	
 	private static final Logger logger =
             LoggerFactory.getLogger(MercadoPagoWebhookController.class);
@@ -65,6 +69,10 @@ public class MercadoPagoWebhookController {
 	
 	                return ResponseEntity.ok("ok");
 	            } else {
+	                // Un pago pendiente mantiene el stock reservado; uno rechazado o cancelado, no
+	                if (payment.getExternalReference() != null
+	                		&& !ventaService.extenderReservaPorPagoPendiente(payment.getExternalReference(), payment))
+	                	ventaService.acortarReserva(payment.getExternalReference(), VentaController.duracionReserva(minutosPago));
 	                return ResponseEntity.ok("status updated");
 	            }
 	        } catch (Exception e) {
